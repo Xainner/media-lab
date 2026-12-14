@@ -13,7 +13,7 @@ VSR_REV="27561b186ded3402d7c975f4fd722e2885b6135f"
 fetch() { # repo revision remote-path local-path sha256
   local repo=$1 rev=$2 remote=$3 target=$4 expected=$5
   mkdir -p "$(dirname "$target")"
-  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status 2>/dev/null; then
+  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status &>/dev/null; then
     echo "[OK] $(basename "$target") already verified"; return
   fi
   curl --fail --location --retry 8 --retry-all-errors --continue-at - \

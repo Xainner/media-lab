@@ -7,12 +7,13 @@ import { ratioOf, type Art, type Modality } from './data'
 import { formatDateTime, t, type MessageKey } from '../i18n'
 
 const KINDS: Record<string, [MessageKey, LucideIcon, Modality]> = { generate: ['creations.kind.generate', ImagePlus, 'image'], edit: ['creations.kind.edit', WandSparkles, 'image'], video: ['creations.kind.video', Film, 'video'],
-  song: ['creations.kind.song', AudioLines, 'audio'], production: ['creations.kind.production', Clapperboard, 'video'], upscale: ['creations.kind.upscale', Maximize2, 'video'],
+  song: ['creations.kind.song', AudioLines, 'audio'], production: ['creations.kind.production', Clapperboard, 'video'], upscale: ['creations.kind.upscale', Maximize2, 'video'], upscale_image: ['creations.kind.imageUpscale', Maximize2, 'image'],
   swap: ['creations.kind.swap', UserRoundPen, 'video'], face_refine: ['creations.kind.faceRefine', ScanFace, 'video'], remove: ['creations.kind.remove', UserRoundX, 'video'],
   stems: ['creations.kind.stems', AudioLines, 'audio'], sound: ['creations.kind.sound', AudioWaveform, 'audio'], speech: ['creations.kind.speech', Mic, 'audio'],
   title: ['creations.kind.title', Type, 'video'] }
 const STATUS: Record<string, MessageKey> = { queued: 'creations.status.queued', running: 'creations.status.running', completed: 'creations.status.completed', failed: 'creations.status.failed',
   cancelled: 'creations.status.cancelled', interrupted: 'creations.status.interrupted', blocked_gpu: 'creations.status.blockedGpu' }
+const DETAIL: Record<number, MessageKey> = { 2: 'composer.option.detailSoft', 4: 'composer.option.detailNormal', 6: 'composer.option.detailCreative' }
 const STRENGTH: Record<string, MessageKey> = { light: 'creations.jobs.strengthLight', medium: 'creations.jobs.strengthMedium', strong: 'creations.jobs.strengthStrong' }
 const filters: [string, MessageKey][] = [['', 'creations.jobs.filterAll'], ['active', 'creations.jobs.filterActive'], ['completed', 'creations.jobs.filterCompleted'], ['failed', 'creations.jobs.filterFailed']]
 const ACTIVE = ['queued', 'running']
@@ -28,6 +29,10 @@ function Thumb({ media, kind, onOpen }: { media?: any; kind: Modality; onOpen?: 
 function describe(j: any) {
   const r = j.request || {}
   if (j.operation === 'upscale') return `FlashVSR ×${r.scale ?? 2} · ${t(r.quality === 'quality' ? 'creations.jobs.upscaleQuality' : 'creations.jobs.upscaleFast')}`
+  if (j.operation === 'upscale_image') {
+    const creativity = r.creativity ?? 4, detail = DETAIL[creativity] ? t(DETAIL[creativity]).toLowerCase() : String(creativity)
+    return r.scale === 1 ? t('creations.jobs.imageEnhance', { detail }) : t('creations.jobs.imageUpscale', { scale: r.scale ?? 2, detail })
+  }
   if (j.operation === 'swap') return `${r.mode === 'head' ? t('creations.jobs.swapHead') : r.mode === 'scail' ? `${t('creations.jobs.swapCharacter')} · SCAIL-2` : t('creations.jobs.swapCharacter')}${r.target ? ` · ${r.target}` : ''}`
   if (j.operation === 'title') return `${(r.phrases || []).join(' · ')} · ${r.background || '#000000'}`
   if (j.operation === 'edit' && r.remove_background) return t('creations.jobs.backgroundRemoved')

@@ -95,6 +95,7 @@ export function Lightbox({ item, onClose, actions }: { item: Art | null; onClose
         {image && <button type="button" className="ml-btn" onClick={() => { actions.onReuse('image', '', ref); onClose() }}><Wand2 size={15} />{t('creations.lightbox.edit')}</button>}
         {image && caps.camera && <button type="button" className="ml-btn" onClick={() => { actions.onReuse('image', '', ref, 'Ángulo'); onClose() }}><Move3d size={15} />{t('creations.lightbox.otherAngle')}</button>}
         {image && caps.cutout && <button type="button" className="ml-btn" onClick={() => { actions.onReuse('image', '', ref, 'Quitar fondo'); onClose() }}><Eraser size={15} />{t('creations.lightbox.removeBackground')}</button>}
+        {image && caps.imageUpscale && <button type="button" className="ml-btn" onClick={() => { actions.onReuse('image', '', ref, 'Escalar'); onClose() }}><Maximize2 size={15} />{t('creations.lightbox.upscale')}</button>}
         {image && <button type="button" className="ml-btn" onClick={() => { actions.onReuse('video', '', ref); onClose() }}><Clapperboard size={15} />{t('creations.lightbox.animate')}</button>}
         {image && ref && <button type="button" className="ml-btn" onClick={() => { actions.onCharacter(ref); onClose() }}><Contact size={15} />{t('creations.lightbox.createCharacter')}</button>}
         {song && <button type="button" className="ml-btn" onClick={() => { actions.onDirector(ref); onClose() }}><Clapperboard size={15} />{t('creations.lightbox.createMusicVideo')}</button>}

@@ -450,3 +450,26 @@ def apply_image_options(graph, text_node, options):
         graph['6']['inputs']['sampler_name'] = values['sampler']
     if 'negative_prompt' in values:
         graph[text_node]['inputs']['negative_prompt'] = values['negative_prompt']
+
+
+# Kandinsky ImageSR 2.0 (Kandinsky Lab, MIT): one-step x1/x2/x4 image upscaling through the official pack. It
+# loads the local BF16 bundle (ComfyUI runs offline), tiles at 1024 px with 25% overlap and returns RGB.
+IMAGESR_BUNDLE = "kandinsky-imagesr/Kandinsky-ImageSR-2.0"
+IMAGESR_FILES = ("model_index.json", "transformer/config.json", "transformer/diffusion_pytorch_model.safetensors",
+                 "vae/config.json", "vae/diffusion_pytorch_model.safetensors")
+IMAGESR_COMFY_MODELS = "/workspace/ComfyUI/models"
+
+
+def imagesr_ready(model_root) -> bool:
+    return all((model_root / IMAGESR_BUNDLE / name).is_file() for name in IMAGESR_FILES)
+
+
+def imagesr_workflow(image: str, scale: int, creativity: int) -> dict:
+    return {
+        "load": {"class_type": "LoadImage", "inputs": {"image": image}},
+        "model": {"class_type": "LoadKandinskyImageSR", "inputs": {
+            "model": f"{IMAGESR_COMFY_MODELS}/{IMAGESR_BUNDLE}", "transformer_weights": "", "compile_vae_decoder": False}},
+        "upscale": {"class_type": "KandinskyImageSRUpscale", "inputs": {
+            "imagesr_model": ["model", 0], "image": ["load", 0], "scale": f"x{scale}", "creativity": creativity}},
+        "save": {"class_type": "SaveImage", "inputs": {"images": ["upscale", 0], "filename_prefix": "media_lab/kandinsky_imagesr"}},
+    }

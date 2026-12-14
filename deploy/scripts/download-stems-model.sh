@@ -9,7 +9,7 @@ SHA="a004b2790d73ffeaa535db458a1a79b539dfdbafbccc31f275d07e632ebd7816"
 TARGET="$ROOT/stems/$NAME"
 
 mkdir -p "$(dirname "$TARGET")"
-if printf '%s  %s\n' "$SHA" "$TARGET" | sha256sum --check --status 2>/dev/null; then
+if printf '%s  %s\n' "$SHA" "$TARGET" | sha256sum --check --status &>/dev/null; then
   echo "[OK] $NAME already verified"; exit 0
 fi
 curl --fail --location --retry 8 --retry-all-errors --continue-at - \

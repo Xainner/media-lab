@@ -17,7 +17,8 @@ from .comfy import ComfyClient
 from .config import MEDIA_UPLOAD_MAX_BYTES, SETTINGS
 from .contracts import (AnimatedTitleRequest, ExportRequest, EditRequest, GenerateRequest, SessionMessage, VideoRequest, SongRequest,
                         FaceRefineRequest, ProductionRequest, RemoveRequest, SoundRequest, SpeechRequest, StemsRequest, SwapRequest, UpscaleRequest, UPSCALE_MAX_INPUT_PIXELS, UPSCALE_MAX_SECONDS,
-                        UPSCALE_MAX_WORK_SECONDS, UPSCALE_RATE, resolution_presets)
+                        UPSCALE_MAX_WORK_SECONDS, UPSCALE_RATE, resolution_presets,
+                        IMAGE_UPSCALE_MAX_OUTPUT_PIXELS, IMAGE_UPSCALE_SCALES, ImageUpscaleRequest, check_image_upscale)
 from .creative import CreativeJobs, FACE_SECONDS, REMOVE_SECONDS, STEMS_SECONDS, SWAP_SECONDS, audio_analysis, check_face_input, check_remove_input, check_stems_input, check_control_input, check_swap_input, check_upscale_input, media_probe, video_info
 from .model_options import option_catalog, image_canvas
 from .contracts import generation_size
@@ -38,7 +39,8 @@ from .loras import LORA_BASES, LORA_USE_MAX, lora_root, resolve_loras
 from .workflows import (ENCODER, UNET, UNET_BF16, UNET_TURBO, UNET_TURBO_BF16, TURBO_STEPS, VAE, MOSS_STEPS, CAMERA_AZIMUTHS,
                         CAMERA_DISTANCES, CAMERA_ELEVATIONS, CONTROL_MODES, camera_ready, control_ready, diffusion_model,
                         moss_ready, FLUX3_STEPS, FLUX3_MAX_REFERENCES, TWO_K_EDIT_REFERENCES, flux3_ready,
-                        H3_IMAGE_EDIT_MEGAPIXELS, H3_IMAGE_MAX_REFERENCES, H3_IMAGE_STEPS, h3_image_ready)
+                        H3_IMAGE_EDIT_MEGAPIXELS, H3_IMAGE_MAX_REFERENCES, H3_IMAGE_STEPS, h3_image_ready,
+                        imagesr_ready)
 
 
 # Jobs run by CreativeJobs (everything except Qwen generate/edit, which JobManager runs).
@@ -70,7 +72,8 @@ def model_status() -> dict:
             "bf16": {"name": bf16_path.name, "present": bf16_path.is_file(),
                      "enabled": SETTINGS.enable_bf16},
             "turbo": turbo,
-            "flashvsr": {"name": FLASHVSR_MODEL, "present": flashvsr_ready(SETTINGS.model_root)}}
+            "flashvsr": {"name": FLASHVSR_MODEL, "present": flashvsr_ready(SETTINGS.model_root)},
+            "imagesr": {"name": "Kandinsky ImageSR 2.0", "present": imagesr_ready(SETTINGS.model_root)}}
 
 
 def image_model_ready(variant: str, precision: str) -> bool:
@@ -160,6 +163,10 @@ def capabilities():
                          "distances": list(CAMERA_DISTANCES)},
         "image_remove_background": {"label": "Qwen-Image 2.1 background removal", "ready": image_model_ready("base", "int8"),
                                     "steps": 40, "output": "RGBA PNG"},
+        "image_upscale": {"model": "Kandinsky ImageSR 2.0", "ready": imagesr_ready(SETTINGS.model_root),
+                          "scales": list(IMAGE_UPSCALE_SCALES), "default_scale": 2,
+                          "creativity": {"min": 0, "max": 8, "default": 4},
+                          "max_output_pixels": IMAGE_UPSCALE_MAX_OUTPUT_PIXELS, "keeps_alpha": True},
         "bf16_2k_enabled": False,
         "non_commercial_only": True,
         "video": {"model": "MiniMax-H3", "modes": ["t2v", "i2v", "r2v"],
@@ -265,6 +272,7 @@ def node_status():
         "YuE2 ABC": "custom_nodes.ComfyUI-YuE2",
         "YuE2 piano roll": "custom_nodes.YuE2-ComfyUI",
         "FlashVSR": "custom_nodes.ComfyUI-FlashVSR_Ultra_Fast",
+        "Kandinsky ImageSR": "custom_nodes.kandinsky_imagesr",
         "Media Lab stems": "custom_nodes.media_lab_stems",
     }
     workers = []
@@ -276,7 +284,8 @@ def node_status():
             workers.append({"gpu": index, "ok": True, "packages": counts,
                             "native_h3": "MiniMaxH3ImageToVideo" in info,
                             "native_yue2": "YuE2GenerateMusic" in info,
-                            "flashvsr": "FlashVSRNodeAdv" in info})
+                            "flashvsr": "FlashVSRNodeAdv" in info,
+                            "imagesr": "KandinskyImageSRUpscale" in info})
         except Exception as exc:
             workers.append({"gpu": index, "ok": False, "error": str(exc), "packages": {}})
     return {"ok": all(worker["ok"] for worker in workers), "workers": workers}
@@ -586,6 +595,9 @@ def resume_job(job_id: str, idempotency_key: str | None = Header(default=None)):
             return {"ok": True, **jobs.submit_generate(body, idempotency_key, f"resume:{job_id}")}
         if old["operation"] == "edit":
             return {"ok": True, **jobs.submit_edit(EditRequest.model_validate(request), idempotency_key, f"resume:{job_id}")}
+        if old["operation"] == "upscale_image":
+            return {"ok": True, **jobs.submit_upscale_image(ImageUpscaleRequest.model_validate(request), idempotency_key,
+                                                            f"resume:{job_id}")}
         if old["operation"] in CREATIVE_OPERATIONS - {"production"}:
             return {"ok": True, **creative.submit(old["operation"], request, 0,
                                                   key=idempotency_key, scope=f"resume:{job_id}")}
@@ -641,6 +653,24 @@ def generate(body: GenerateRequest, idempotency_key: str | None = Header(default
     except QueueFull as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/v1/jobs/upscale-image", status_code=202)
+def upscale_image(body: ImageUpscaleRequest, idempotency_key: str | None = Header(default=None)):
+    try:
+        if not imagesr_ready(SETTINGS.model_root):
+            raise ValueError("Kandinsky ImageSR 2.0 is not installed (download-kandinsky-imagesr-models.sh)")
+        if body.image.uri.split("/")[-2:-1] not in (["images"], ["references"]):
+            raise ValueError("image must be a generated, edited or uploaded image")
+        with Image.open(artifacts.resolve(body.image.uri, body.image.sha256)) as source:
+            check_image_upscale(source.width, source.height, body.scale)
+        return {"ok": True, **jobs.submit_upscale_image(body, idempotency_key)}
+    except IdempotencyConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except QueueFull as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except (OSError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

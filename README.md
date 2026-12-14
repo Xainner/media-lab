@@ -49,7 +49,7 @@ and an MCP server exposes the studio to Claude and other MCP clients.
 
 | | Create | Edit and transform |
 |---|---|---|
-| **Image** | Text to image with Qwen-Image 2.1 (Base or 8-step Turbo), FLUX 3 Klein photorealism with its own prompt upsampler, MOSS-Image posters with legible text, MiniMax-H3-Image for large 4–16 MP images that follow long instructions. Nine aspect ratios, native 2K for creating and editing. | Edit or compose up to 10 references (FLUX 3 Klein: up to 4; MiniMax-H3-Image with its own instruction expander, about 4 MP), follow the pose, edges or depth of a photo, re-shoot a subject from a new camera angle, remove the background to a transparent PNG. |
+| **Image** | Text to image with Qwen-Image 2.1 (Base or 8-step Turbo), FLUX 3 Klein photorealism with its own prompt upsampler, MOSS-Image posters with legible text, MiniMax-H3-Image for large 4–16 MP images that follow long instructions. Nine aspect ratios, native 2K for creating and editing. | Edit or compose up to 10 references (FLUX 3 Klein: up to 4; MiniMax-H3-Image with its own instruction expander, about 4 MP), follow the pose, edges or depth of a photo, re-shoot a subject from a new camera angle, remove the background to a transparent PNG, upscale any image x2/x4 (or clean it up at the same size) with Kandinsky ImageSR 2.0, keeping transparency. |
 | **Video** | MiniMax H3 video **with audio** from text, a first/last frame or image/video/audio references, 5–15 s, in Base, Turbo, Pika H3 Flex, Fused Turbo and FastH3 Omni profiles. Kandinsky 6: 5 s clips with speech and **lip-sync**. Animated titles: exact text over black or white, one title or a sequence of phrases, with presets or an AI-planned animation. | Follow another clip's motion, edges or depth; swap a character or just the head (H3 Character Swap, Head Swap, SCAIL-2); refine faces; remove a person; upscale 2× or 4× with FlashVSR. |
 | **Music** | Full songs with vocals from style tags and lyrics: ACE-Step 1.5 XL Turbo (exact length, about a minute) or YuE2 3B (up to 15 min, ABC scores). Instrumentals, loops, SFX and one-shots (1–10 s) with Stable Audio 3. | Covers from a song's melody (YuE2), stem separation into vocals + instrumental or four stems (Hybrid Demucs). |
 | **Voice** | Qwen3-TTS in 10 languages: nine studio voices with delivery instructions, or a new voice designed from a description. | Clone a voice from a 3–30 s clip — **only with the speaker's permission**; the API refuses without explicit consent. |
@@ -96,6 +96,7 @@ is downloaded at a pinned revision and verified by SHA-256 by the scripts in
 | Qwen 2.1 Fun ControlNet Union, QMA camera angles, Depth Anything 3, SDPose | Structure control, camera angles | `qwen-control` | ~8 GB | Qwen Research; Apache-2.0; MIT |
 | [MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) SFT | Posters, layouts, in-image text | `moss` | ~13 GB | Apache-2.0 |
 | [FLUX 3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) | Fast photorealism and editing | `flux3` | ~24 GB | FLUX Kommunity License — **gated** |
+| [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0) (BF16) | Image upscaling x2/x4 and same-size cleanup | `image-sr` | ~9 GB | MIT; FLUX.1-schnell VAE Apache-2.0 |
 | [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) (FL2VA, Ref2VA) + Fused Turbo merge | Video with audio | `h3` | ~84 GB | MiniMax H3 Community License; Fused Turbo: research use |
 | [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image) (Comfy-Org INT8) + its prompt expander's instructions | 4–16 MP images and edits (needs `h3` and `moss`) | `h3-image` | ~22 GB | MiniMax-H3-Image Community License — **serving other people needs MiniMax's written authorization** |
 | LightX2V H3 Turbo LoRAs | 8-step H3 profile | `h3-turbo` | ~4 GB | MiniMax H3 Community License |
@@ -113,8 +114,8 @@ is downloaded at a pinned revision and verified by SHA-256 by the scripts in
 | [FlashVSR v1.1](https://huggingface.co/JunhaoZhuang/FlashVSR-v1.1) | Video upscaling (part of `qwen`) | `qwen` | — | Apache-2.0 (node GPL-3.0) |
 
 Presets: **minimal** = `qwen` (~44 GB) · **recommended** = Qwen, structure control, MOSS,
-FLUX 3 Klein, H3 + H3 Image + Turbo + Flex, ACE-Step, Stable Audio 3, Qwen3-TTS and stems
-(~256 GB) · **all** (~352 GB). `deploy/install.sh list-models` prints the current table.
+FLUX 3 Klein, Kandinsky ImageSR, H3 + H3 Image + Turbo + Flex, ACE-Step, Stable Audio 3, Qwen3-TTS
+and stems (~265 GB) · **all** (~361 GB). `deploy/install.sh list-models` prints the current table.
 
 > [!NOTE]
 > Kandinsky 6 and SCAIL-2 also read encoders from the shared model directory
@@ -184,7 +185,7 @@ The server ships **59 tools**, English instructions, per-model prompt guides
 |---|---|
 | Discover | `capabilities`, `studio_status`, `account_profile`, `account_preferences`, `prompt_guide`, `check_prompt` |
 | Create | `generate_image`, `edit_image`, `generate_video`, `generate_music`, `generate_sound`, `generate_speech`, `create_animated_title`, `create_production` |
-| Transform | `upscale_video`, `swap_character`, `refine_faces`, `remove_person`, `separate_stems` |
+| Transform | `upscale_image`, `upscale_video`, `swap_character`, `refine_faces`, `remove_person`, `separate_stems` |
 | Jobs | `list_jobs`, `get_job`, `wait_for_job` (progress notifications), `get_job_preview`, `find_job`, `cancel_job`, `resume_job` |
 | Files | `create_uploads`, `get_uploads`, `get_download_links`, `get_media`, `inspect_media`, `analyze_audio`, `review_image`, `export_image`, `upload_reference`, `upload_audio`, `upload_video` |
 | Library | `list_library`, `list_gallery`, `list_characters`, `list_loras` |
@@ -342,7 +343,7 @@ publishers, and **you** are responsible for reading and accepting each licence b
   restrictions. It is not licensed in the EU, the UK, South Korea or the US, and its outputs may
   not be used to train other models. Skip the `h3-image` group if that does not fit your case.
 - **Permissive:** MOSS-Image, ACE-Step 1.5, Qwen3-TTS, Depth Anything 3, MediaPipe, FlashVSR
-  (Apache-2.0); Kandinsky 6, SCAIL-2, SDPose, BigVGAN, Demucs (MIT).
+  (Apache-2.0); Kandinsky 6, Kandinsky ImageSR 2.0, SCAIL-2, SDPose, BigVGAN, Demucs (MIT).
 - Some LoRAs and encoders (Head Swap, Taomate, LightX2V Wan, RT-DETR, Wan 2.1 CLIP vision) have
   no licence stated here: check their upstream pages.
 

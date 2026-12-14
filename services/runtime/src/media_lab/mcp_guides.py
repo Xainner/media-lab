@@ -215,6 +215,18 @@ a transparent PNG with Qwen-Image 2.1's own instruction (base variant, 40 steps,
 details can shift slightly. Do not use `transparent: true` with a "remove the background"
 prompt: that wording erases the subject too. Check `capabilities.image_remove_background.ready`.
 
+### Image upscaling
+`upscale_image(body={image, scale, creativity})` runs Kandinsky ImageSR 2.0 on an owned image
+(generated, edited or uploaded). No prompt is involved. `scale`: 2 (default), 4, or 1 to clean up
+and sharpen at the same size. `creativity` 0–8 (default 4): low values stay closest to the source,
+high values invent more texture (skin, fabric, foliage). On small or blurry sources it can also
+invent detail that was not there, such as letters on a blurred logo: use 0–2 when text, logos or
+faces must stay exact. The result is at most
+`capabilities.image_upscale.max_output_pixels` pixels (32 Mi: x4 for sources up to about 2.1 MP,
+x2 up to about 8.4 MP); larger requests are rejected before queueing. Transparency is kept: the
+source alpha is resized onto the result. The result is a new PNG in `images`; the source is never
+modified. Check `capabilities.image_upscale.ready` first; there is no automatic fallback.
+
 ### Video upscaling
 `upscale_video(body={video, scale, quality, seed})` runs FlashVSR v1.1 on an owned video
 (`videos`, `productions` or uploaded `sources`). `scale`: 2 (default) or 4. `quality`:
@@ -470,6 +482,10 @@ Upscale an owned clip 2x keeping its audio:
 ```json
 {"body":{"video":{"uri":"<owned uri>","sha256":"<owned sha256>"},"scale":2,"quality":"fast"},"idempotency_key":"upscale-001"}
 ```
+Upscale an owned image 4x with the default detail:
+```json
+{"body":{"image":{"uri":"<owned uri>","sha256":"<owned sha256>"},"scale":4,"creativity":4},"idempotency_key":"image-upscale-001"}
+```
 For H3 i2v add owned `first_frame` (optionally `last_frame`) and set mode=i2v; the
 runtime prepends the official alignment line. A last frame alone uses mode=t2v (L2VA).
 For r2v set mode=r2v, supply `references`, `reference_videos` and/or `reference_audios`,
@@ -511,8 +527,8 @@ WORKFLOWS = """## Jobs, conversations, providers and agent workflows
    or poll `get_job` with several seconds between requests; no busy loops.
    Completed jobs from `get_job`/`wait_for_job` include `outputs`: every result file reference. `get_job_preview` may return
    pending before image previews become available. `list_jobs` includes current jobs.
-5. After a lost response, call `find_job(scope, key)` before re-creating. Scope is
-   generate/edit/video/song/production/upscale/title respectively, not the MCP tool name. Reuse the
+5. After a lost response, call `find_job(scope, key)` before re-creating. Scope is the job operation
+   (generate, edit, upscale_image, video, song, production, upscale or title), not the MCP tool name. Reuse the
    same key and parameters for an admission retry; do not duplicate GPU generations.
 6. Terminal states include completed/failed/cancelled/interrupted/blocked_gpu;
    do not treat blocked_gpu as still running. Only use results after completed.

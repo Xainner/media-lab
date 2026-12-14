@@ -77,6 +77,18 @@ test('removing a background is one fixed edit of the first photo', () => {
     body: { prompt: '', references: [ref], remove_background: true, session_id: expect.any(String) } }])
 })
 
+test('image Escalar sends one Kandinsky ImageSR job for the first image, without LoRAs or the IA pass', async () => {
+  const second = { uri: 'artifact://s/images/b.png', sha256: 'b' }
+  const up = (values: Record<string, string>) => base({ prompt: 'ignored', modelId: 'h3-image', values: { mode: 'Escalar', ...values }, refs: [ref, second], count: 3, loras: [{ id: 'l1' }] })
+  expect(requests(up({}))).toEqual([{ path: '/v1/jobs/upscale-image', operation: 'upscale_image', body: { image: ref, scale: 2, creativity: 4, session_id: expect.any(String) } }])
+  expect(requests(up({ scale: '×4', detail: 'Creativo' }))[0].body).toMatchObject({ scale: 4, creativity: 6 })
+  expect(requests(up({ scale: 'Mejorar', detail: 'Suave' }))[0].body).toMatchObject({ scale: 1, creativity: 2 })
+  expect(loraBase({ kind: 'image', modelId: 'qwen-quality', values: { mode: 'Escalar' } })).toBeNull()
+  expect(operations.image).toContain('upscale_image')
+  vi.stubGlobal('visualLab', { agent: { improve: async () => { throw new Error('no') } } })
+  expect(await improve(up({}))).toMatchObject({ prompt: 'ignored' })
+})
+
 test('following a clip sends it as H3 control in r2v with optional references', () => {
   const clip = { uri: 'artifact://s/videos/dance.mp4', sha256: 'd' }
   const [job] = requests(base({ kind: 'video', modelId: 'h3-turbo', prompt: 'she dances on a rooftop', values: { mode: 'Seguir vídeo', follow: 'Bordes', aspect: '16:9', duration: '5 s' }, refs: [ref], source: clip }))
