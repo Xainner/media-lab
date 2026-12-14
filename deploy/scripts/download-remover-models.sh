@@ -10,7 +10,7 @@ ROOT="${MEDIA_LAB_MODELS_DIR:-$HOME/models/media-lab}"
 fetch() { # repo revision remote-path local-dir sha256
   local repo=$1 rev=$2 remote=$3 target="$ROOT/$4/$(basename "$3")" expected=$5
   mkdir -p "$(dirname "$target")"
-  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status 2>/dev/null; then
+  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status &>/dev/null; then
     echo "[OK] $(basename "$target") already verified"; return
   fi
   curl --fail --location --retry 8 --retry-all-errors --continue-at - \

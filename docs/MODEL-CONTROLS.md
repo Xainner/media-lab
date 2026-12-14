@@ -75,6 +75,18 @@ a transparent PNG with Qwen-Image 2.1's own instruction (base variant, 40 steps,
 details can shift slightly. Do not use `transparent: true` with a "remove the background"
 prompt: that wording erases the subject too. Check `capabilities.image_remove_background.ready`.
 
+### Image upscaling
+`upscale_image(body={image, scale, creativity})` runs Kandinsky ImageSR 2.0 on an owned image
+(generated, edited or uploaded). No prompt is involved. `scale`: 2 (default), 4, or 1 to clean up
+and sharpen at the same size. `creativity` 0–8 (default 4): low values stay closest to the source,
+high values invent more texture (skin, fabric, foliage). On small or blurry sources it can also
+invent detail that was not there, such as letters on a blurred logo: use 0–2 when text, logos or
+faces must stay exact. The result is at most
+`capabilities.image_upscale.max_output_pixels` pixels (32 Mi: x4 for sources up to about 2.1 MP,
+x2 up to about 8.4 MP); larger requests are rejected before queueing. Transparency is kept: the
+source alpha is resized onto the result. The result is a new PNG in `images`; the source is never
+modified. Check `capabilities.image_upscale.ready` first; there is no automatic fallback.
+
 ### Video upscaling
 `upscale_video(body={video, scale, quality, seed})` runs FlashVSR v1.1 on an owned video
 (`videos`, `productions` or uploaded `sources`). `scale`: 2 (default) or 4. `quality`:

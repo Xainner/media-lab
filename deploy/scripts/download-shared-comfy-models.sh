@@ -11,7 +11,7 @@ SHARED="${H3_SHARED_ROOT:-$HOME/models/comfyui/models}"
 fetch() { # repo revision remote-path local-dir sha256
   local repo=$1 rev=$2 remote=$3 target="$SHARED/$4/${3##*/}" expected=$5
   mkdir -p "$SHARED/$4"
-  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status 2>/dev/null; then
+  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status &>/dev/null; then
     echo "[OK] $4/${3##*/} already verified"; return
   fi
   curl --fail --location --retry 8 --retry-all-errors --continue-at - \

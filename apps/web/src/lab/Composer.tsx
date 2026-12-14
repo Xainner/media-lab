@@ -3,8 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { AtSign, AudioWaveform, Camera, Check, ChevronRight, Clock3, Film, Gauge, Zap, Globe, Layers, Loader2, Mic, Minus, Move3d, Music2, Monitor, PaintBucket, Paperclip, Plus, RectangleHorizontal, ScanSearch, ShieldCheck, Sparkles, SwatchBook, Type, UserRound, WandSparkles, X, type LucideIcon } from 'lucide-react'
 import { getEnhancerMode, setEnhancerMode, type ArtifactRef } from '../studio/lib/api'
-import { t, type MessageKey } from '../i18n'
-import { FOLLOWS, GUIDES, K6_ASPECTS, TITLE_STYLES, TWO_K_REFS, label, models, nearestAspect, settings, SOUND_KINDS, SOUND_LENGTHS, SWAP_MODES, VOICES, titlePhrases, type Modality, type Model } from './data'
+import { formatNumber, t, type MessageKey } from '../i18n'
+import { FOLLOWS, GUIDES, IMAGE_SCALES, IMAGE_UPSCALE_MAX_PIXELS, K6_ASPECTS, TITLE_STYLES, TWO_K_REFS, label, models, nearestAspect, settings, SOUND_KINDS, SOUND_LENGTHS, SWAP_MODES, VOICES, titlePhrases, type Modality, type Model } from './data'
 import { droppedKind, improve, loraBase, mentioned, planTitle, uploadAudio, uploadImages, useCharacters, useMediaSrc, useProvider, withCharacters, type Caps, type Character, type Lora, type LoraPick, type Submission } from './live'
 
 const statusLabel = (status: Model['status']) => status === 'ready' ? '' : t(status === 'new' ? 'composer.model.status.new' : 'composer.model.status.soon')
@@ -64,7 +64,7 @@ export function ModelPicker({ modality, value, caps, onPick, open, onClose }: { 
 
 const choiceIcon: Record<string, LucideIcon> = { sound: AudioWaveform, length: Clock3, voice: Mic, speaker: UserRound, language: Globe, resolution: Monitor, attention: Zap, aspect: RectangleHorizontal, quality: Gauge, size: Monitor, duration: Clock3, mode: Layers, type: Music2, guide: ScanSearch, orbit: Move3d, height: Camera, distance: Camera, titleStyle: Type, background: PaintBucket }
 // Settings that belong to one mode only.
-const modeOnly: Record<string, string> = { guide: 'Estructura', orbit: 'Ángulo', height: 'Ángulo', distance: 'Ángulo', follow: 'Seguir vídeo', engine: 'Cambiar personaje', scale: 'Escalar', finish: 'Escalar',
+const modeOnly: Record<string, string> = { guide: 'Estructura', orbit: 'Ángulo', height: 'Ángulo', distance: 'Ángulo', follow: 'Seguir vídeo', engine: 'Cambiar personaje', scale: 'Escalar', finish: 'Escalar', detail: 'Escalar',
   titleStyle: 'Títulos', background: 'Títulos' }
 // Splitting a song has nothing to generate: only the number of stems is a choice.
 const splitOnly: Record<string, boolean> = { type: true, stems: true }
@@ -197,6 +197,8 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
   const swap = modality === 'video' ? SWAP_MODES[value('mode')] : undefined
   const imageMode = modality === 'image' ? value('mode') : ''
   const guided = imageMode === 'Estructura', angle = imageMode === 'Ángulo', cutout = imageMode === 'Quitar fondo'
+  // Kandinsky ImageSR enlarges one image: no prompt, no model choice; scale and detail are the only settings.
+  const enlarge = imageMode === 'Escalar'
   // 2K covers Qwen creation and plain edits; angle, cutout and structure keep their 1 MP recipes.
   // H3 Image only works from about 4 MP: it picks 2K (4 MP) or its native 16 MP instead.
   const h3image = imageMode === 'Crear' && model.id === 'h3-image'
@@ -208,11 +210,11 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
   // FlashVSR upscales an existing clip: no prompt, no model choice; scale and speed are the only settings.
   const upscale = modality === 'video' && value('mode') === 'Escalar'
   const followReady = (model.id === 'h3' || model.id === 'h3-turbo') && Object.values(caps.follow).some(Boolean)
-  const imageModeReady = (o: string) => o === 'Crear' || (o === 'Estructura' ? Object.values(caps.control).some(Boolean) : o === 'Quitar fondo' ? caps.cutout : caps.camera)
+  const imageModeReady = (o: string) => o === 'Crear' || (o === 'Estructura' ? Object.values(caps.control).some(Boolean) : o === 'Quitar fondo' ? caps.cutout : o === 'Escalar' ? caps.imageUpscale : caps.camera)
   // Swap modes only show up once their LoRAs are installed; the clip decides format and length.
   // Angle re-shoots and cutouts keep the photo's frame and a fixed recipe, so format and quality go away.
   const choices = settings[modality].filter(c => !(c.id === 'quality' && (model.id === 'qwen-turbo' || h3image)) && !(swap && c.id !== 'mode' && c.id !== 'engine') && !(upscale && c.id !== 'mode' && c.id !== 'scale' && c.id !== 'finish')
-      && (!modeOnly[c.id] || modeOnly[c.id] === value('mode')) && !(follow && (c.id === 'aspect' || c.id === 'duration')) && !((angle || cutout) && (c.id === 'aspect' || c.id === 'quality'))
+      && (!modeOnly[c.id] || modeOnly[c.id] === value('mode')) && !(follow && (c.id === 'aspect' || c.id === 'duration')) && !((angle || cutout || enlarge) && (c.id === 'aspect' || c.id === 'quality'))
       && (modality !== 'audio' || (audioOnly[c.id] ? audioOnly[c.id] === model.id : song)) && !(c.id === 'speaker' && voice !== 'preset')
       && !(k6 && (c.id === 'duration' || c.id === 'resolution' || c.id === 'attention')) && !(titles && c.id === 'attention') && (c.id !== 'size' || sized)
       && (split ? splitOnly[c.id] : c.id !== 'stems'))
@@ -229,15 +231,15 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
       : c.id === 'type' ? { ...c, options: c.options.filter(o => o !== 'Separar pistas' || caps.stems) } : c)
     .filter(c => c.options.length > 1 || c.id !== 'mode')
   const cover = song && value('type') === 'Cover'
-  const enhance = ai && provider.ready && !cover && !swap && !upscale && !angle && !split && !cutout && !selfWritten[model.id]
+  const enhance = ai && provider.ready && !cover && !swap && !upscale && !angle && !split && !cutout && !enlarge && !selfWritten[model.id]
   // MOSS-Image only creates; editing stays on Qwen. Klein edits up to 4 photos; Kandinsky takes one opening frame.
-  const limit = upscale || titles ? 0 : swap || guided || angle || cutout ? 1 : model.id === 'moss-image' ? 0 : model.id === 'flux3-klein' ? 4 : k6 ? (value('mode') === 'Imagen inicial' ? 1 : 0) : twoK ? TWO_K_REFS : maxRefs[modality]
-  const fixed = !!swap || upscale || angle || split || cutout
+  const limit = upscale || titles ? 0 : swap || guided || angle || cutout || enlarge ? 1 : model.id === 'moss-image' ? 0 : model.id === 'flux3-klein' ? 4 : k6 ? (value('mode') === 'Imagen inicial' ? 1 : 0) : twoK ? TWO_K_REFS : maxRefs[modality]
+  const fixed = !!swap || upscale || angle || split || cutout || enlarge
   const toggleAi = () => setAi(on => { setEnhancerMode(on ? 'manual' : 'external'); return !on })
   const base = loraBase({ kind: modality, modelId: model.id, values: { mode: value('mode') } })
   const people = mentioned(prompt, library.characters)
   const picked = loras.map(p => library.loras.find(l => l.id === p.id)).filter((l): l is Lora => !!l && l.base === base)
-  const mentions = modality !== 'audio' && !split && !cutout && !angle && !upscale && !titles
+  const mentions = modality !== 'audio' && !split && !cutout && !angle && !upscale && !titles && !enlarge
   const needle = (atOpen ? '' : mention?.query || '').toLowerCase()
   const listed = library.characters.filter(c => c.handle.includes(needle) || c.name.toLowerCase().includes(needle))
   const listedLoras = base && caps.loras ? library.loras.filter(l => l.base === base && !loras.some(p => p.id === l.id) && l.name.toLowerCase().includes(needle)) : []
@@ -269,7 +271,12 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
   const cast = people.some(c => c.references.length > 0)
   // With IA on, the title box is a description to plan from; otherwise it holds one to six phrases.
   const phrases = titles ? titlePhrases(prompt).length : 0
-  const ready = !sending && !uploading && (titles ? (enhance ? prompt.trim() : phrases >= 1 && phrases <= 6) : swap === 'remove' || split || upscale ? source : follow ? source && prompt.trim() : swap ? source && (refs.length > 0 || cast) : angle || cutout ? refs.length > 0 : guided ? prompt.trim() && refs.length > 0
+  // The result must fit the library's 32 Mi pixels; say so before sending instead of after a refusal.
+  const scaleBy = IMAGE_SCALES[value('scale')] ?? 2, source0 = refs[0]
+  const enlarged = enlarge && source0?.width && source0.height ? source0.width * source0.height * scaleBy ** 2 : 0
+  const oversize = enlarged > IMAGE_UPSCALE_MAX_PIXELS ? t('composer.error.imageUpscaleTooLarge', { scale: scaleBy,
+    megapixels: formatNumber(enlarged / 1e6, { maximumFractionDigits: 1 }), max: formatNumber(IMAGE_UPSCALE_MAX_PIXELS / 1e6, { maximumFractionDigits: 1 }) }) : ''
+  const ready = !sending && !uploading && (titles ? (enhance ? prompt.trim() : phrases >= 1 && phrases <= 6) : swap === 'remove' || split || upscale ? source : follow ? source && prompt.trim() : swap ? source && (refs.length > 0 || cast) : angle || cutout ? refs.length > 0 : enlarge ? refs.length > 0 && !oversize : guided ? prompt.trim() && refs.length > 0
     : tts ? prompt.trim() && (voice !== 'design' || lyrics.trim()) && (voice !== 'clone' || (source && consent))
     : k6 ? prompt.trim() && (value('mode') === 'Texto' || refs.length > 0)
     : prompt.trim() && (!cover || source) && !(modality === 'video' && value('mode') !== 'Texto' && !refs.length && !cast))
@@ -308,7 +315,7 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
     setUploading(true); setError('')
     try {
       const added = await uploadImages(files)
-      setRefs(r => (swap || guided || angle || cutout ? [...added, ...r] : [...r, ...added]).slice(0, limit))
+      setRefs(r => (swap || guided || angle || cutout || enlarge ? [...added, ...r] : [...r, ...added]).slice(0, limit))
       // The guide is center-cropped to the format, so follow its shape.
       const first = added[0]
       if (guided && first?.width && first.height) setValues(v => ({ ...v, aspect: nearestAspect(first.width!, first.height!) }))
@@ -351,6 +358,7 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
     : upscale ? 'composer.placeholder.upscale'
     : titles ? (enhance ? 'composer.placeholder.titlePlan' : 'composer.placeholder.title')
     : cutout ? 'composer.placeholder.cutout'
+    : enlarge ? 'composer.placeholder.imageUpscale'
     : tts ? 'composer.placeholder.tts'
     : sfx ? 'composer.placeholder.sfx'
     : k6 ? 'composer.placeholder.k6'
@@ -370,7 +378,7 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
       {picked.map(l => <span key={l.id} className="ml-ref-tag is-lora" title={l.trigger ? t('composer.lora.triggers', { trigger: l.trigger }) : l.name}><SwatchBook size={12} />{l.name}
         <button type="button" aria-label={t('composer.lora.remove', { name: l.name })} onClick={() => setLoras(v => v.filter(p => p.id !== l.id))}><X size={11} /></button></span>)}
     </div>}
-    <textarea ref={area} rows={1} value={split || cutout || upscale ? '' : prompt} placeholder={placeholder} disabled={split || cutout || upscale} aria-label={t(tts ? 'composer.field.text' : sfx ? 'composer.field.sound' : song && enhance ? 'composer.field.idea' : modality === 'audio' ? 'composer.field.style' : 'composer.field.prompt')}
+    <textarea ref={area} rows={1} value={split || cutout || upscale || enlarge ? '' : prompt} placeholder={placeholder} disabled={split || cutout || upscale || enlarge} aria-label={t(tts ? 'composer.field.text' : sfx ? 'composer.field.sound' : song && enhance ? 'composer.field.idea' : modality === 'audio' ? 'composer.field.style' : 'composer.field.prompt')}
       onChange={e => { setPrompt(e.target.value); track(e.target.value, e.target.selectionStart); if (!e.target.value.trim()) setTitlePlan(null) }}
       onKeyDown={e => {
         const total = listed.length + listedLoras.length
@@ -390,13 +398,13 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
         : voice === 'design' ? 'composer.field.voiceDescriptionPlaceholder'
         : voice === 'clone' ? 'composer.field.referenceTextPlaceholder'
         : 'composer.field.deliveryPlaceholder')} />}
-    {error && <p className="ml-error" role="alert">{error}</p>}
+    {(error || oversize) && <p className="ml-error" role="alert">{error || oversize}</p>}
     <div className="ml-composer-row">
       <div className="ml-chips">
-        {limit > 0 && <button type="button" className={`ml-chip ${swap || guided || angle || cutout ? (refs.length ? 'is-on' : '') : 'ml-chip-icon'}`} aria-label={t(swap === 'remove' ? 'composer.image.removeFrame' : swap === 'head' ? 'composer.image.newFace' : swap ? 'composer.image.character' : guided ? 'composer.image.guide' : angle ? 'composer.image.reframe' : cutout ? 'composer.image.cutout' : 'composer.image.addReference')}
+        {limit > 0 && <button type="button" className={`ml-chip ${swap || guided || angle || cutout || enlarge ? (refs.length ? 'is-on' : '') : 'ml-chip-icon'}`} aria-label={t(swap === 'remove' ? 'composer.image.removeFrame' : swap === 'head' ? 'composer.image.newFace' : swap ? 'composer.image.character' : guided ? 'composer.image.guide' : angle ? 'composer.image.reframe' : cutout ? 'composer.image.cutout' : enlarge ? 'composer.image.upscale' : 'composer.image.addReference')}
           title={t(swap === 'remove' ? 'composer.image.removeFrameHint' : swap === 'head' ? 'composer.image.newFaceHint' : swap ? 'composer.image.characterHint' : guided ? 'composer.image.guideHint'
-            : angle ? 'composer.image.reframeHint' : cutout ? 'composer.image.cutoutHint' : modality === 'image' ? 'composer.image.editHint' : 'composer.image.videoHint')}
-          onClick={() => file.current?.click()}><Paperclip size={15} />{swap ? t(({ remove: 'composer.image.chipBackground', head: 'composer.image.chipFace', character: 'composer.image.chipCharacter' } as const)[swap]) : guided ? t('composer.image.chipGuide') : angle || cutout ? t('composer.image.chipPhoto') : null}</button>}
+            : angle ? 'composer.image.reframeHint' : cutout ? 'composer.image.cutoutHint' : enlarge ? 'composer.image.upscaleHint' : modality === 'image' ? 'composer.image.editHint' : 'composer.image.videoHint')}
+          onClick={() => file.current?.click()}><Paperclip size={15} />{swap ? t(({ remove: 'composer.image.chipBackground', head: 'composer.image.chipFace', character: 'composer.image.chipCharacter' } as const)[swap]) : guided ? t('composer.image.chipGuide') : angle || cutout || enlarge ? t('composer.image.chipPhoto') : null}</button>}
         {(cover || split) && <button type="button" className={`ml-chip ${source ? 'is-on' : ''}`} onClick={() => void attachSource()}><Music2 size={14} />{t(source ? 'composer.audio.ready' : 'composer.audio.uploadSong')}</button>}
         {voice === 'clone' && <button type="button" className={`ml-chip ${source ? 'is-on' : ''}`} title={t('composer.voice.hint')} onClick={() => void attachSource()}><Mic size={14} />{t(source ? 'composer.voice.ready' : 'composer.voice.upload')}</button>}
         {voice === 'clone' && <button type="button" className={`ml-chip ${consent ? 'is-on' : ''}`} aria-pressed={consent} onClick={() => setConsent(v => !v)}
@@ -424,8 +432,8 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
         </span>}
         {choices.map(c => <Choice key={c.id} id={c.id} name={c.label} options={c.options} value={value(c.id)} onChange={v => {
           setValues(s => ({ ...s, [c.id]: v }))
-          if (c.id === 'mode' && (SWAP_MODES[v] || v === 'Estructura' || v === 'Ángulo' || v === 'Quitar fondo')) setRefs(r => r.slice(0, 1))
-          if (c.id === 'mode' && (v === 'Escalar' || v === 'Títulos')) setRefs([])
+          if (c.id === 'mode' && (SWAP_MODES[v] || v === 'Estructura' || v === 'Ángulo' || v === 'Quitar fondo' || (modality === 'image' && v === 'Escalar'))) setRefs(r => r.slice(0, 1))
+          if (c.id === 'mode' && ((modality === 'video' && v === 'Escalar') || v === 'Títulos')) setRefs([])
           if (c.id === 'mode' && v !== 'Títulos') setTitlePlan(null)
           // A planned animation would override the preset just picked; the lettering still applies.
           if (c.id === 'titleStyle') setTitlePlan(p => p?.look ? { motion: '', look: p.look } : null)
@@ -437,7 +445,7 @@ export default function Composer({ modality, caps, progress, onGenerate, seed }:
           // Covers only exist in YuE2.
           if (c.id === 'type' && v === 'Cover' && model.id === 'ace-step') { setModel(models.find(m => m.id === 'yue2')!); setChosen(true) }
         }} />)}
-        {modality === 'image' && !cutout && <span className="ml-stepper" aria-label={t('composer.count.label')}>
+        {modality === 'image' && !cutout && !enlarge && <span className="ml-stepper" aria-label={t('composer.count.label')}>
           <button type="button" aria-label={t('composer.count.less')} onClick={() => setCount(c => Math.max(1, c - 1))}><Minus size={13} /></button>
           <b>{count}/4</b>
           <button type="button" aria-label={t('composer.count.more')} onClick={() => setCount(c => Math.min(4, c + 1))}><Plus size={13} /></button>

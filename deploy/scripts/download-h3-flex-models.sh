@@ -13,7 +13,7 @@ REV="0ddf55ad7067ca1e76812253bd7b4600df87f759"
 fetch() { # remote-path local-name sha256
   local target="$ROOT/loras/$2" expected=$3
   mkdir -p "$(dirname "$target")"
-  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status 2>/dev/null; then
+  if printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status &>/dev/null; then
     echo "[OK] $2 already verified"; return
   fi
   curl --fail --location --retry 8 --retry-all-errors --continue-at - \

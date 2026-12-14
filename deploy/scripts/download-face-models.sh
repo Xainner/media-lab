@@ -11,7 +11,7 @@ TARGET="$ROOT/detection/mediapipe_face_fp32.safetensors"
 SHA256="a98c4806081d40eba35102a0f6dc0000c2e1388b72cf24e691703d0605bd888a"
 
 mkdir -p "$(dirname "$TARGET")"
-if printf '%s  %s\n' "$SHA256" "$TARGET" | sha256sum --check --status 2>/dev/null; then
+if printf '%s  %s\n' "$SHA256" "$TARGET" | sha256sum --check --status &>/dev/null; then
   echo "[OK] $(basename "$TARGET") already verified"; exit 0
 fi
 curl --fail --location --retry 8 --retry-all-errors --continue-at - \

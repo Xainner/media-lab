@@ -33,7 +33,7 @@ IMAGES_GB=40                 # room for the ComfyUI, web and agent images and bu
 # Model groups. Each group runs existing download scripts (script:arg passes one argument);
 # sizes are approximate downloads.
 # ---------------------------------------------------------------------------------------------
-GROUP_ORDER=(qwen qwen-bf16 qwen-control moss flux3 h3 h3-image h3-turbo h3-flex h3-omni h3-control video-edit
+GROUP_ORDER=(qwen qwen-bf16 qwen-control moss flux3 image-sr h3 h3-image h3-turbo h3-flex h3-omni h3-control video-edit
              scail2 kandinsky6 yue2 ace-step stable-audio3 tts stems)
 declare -A G_SCRIPTS=(
   [qwen]="download-models.sh download-turbo-flashvsr.sh"
@@ -41,6 +41,7 @@ declare -A G_SCRIPTS=(
   [qwen-control]="download-qwen-control-models.sh"
   [moss]="download-moss-image-models.sh"
   [flux3]="download-flux3-klein-models.sh"
+  [image-sr]="download-kandinsky-imagesr-models.sh"
   [h3]="download-h3-models.sh"
   [h3-image]="download-h3-image-models.sh"
   [h3-turbo]="download-h3-turbo-models.sh"
@@ -57,7 +58,7 @@ declare -A G_SCRIPTS=(
   [stems]="download-stems-model.sh"
 )
 declare -A G_GB=(
-  [qwen]=44 [qwen-bf16]=14 [qwen-control]=8 [moss]=13 [flux3]=24 [h3]=84 [h3-image]=22 [h3-turbo]=4 [h3-flex]=4
+  [qwen]=44 [qwen-bf16]=14 [qwen-control]=8 [moss]=13 [flux3]=24 [image-sr]=9 [h3]=84 [h3-image]=22 [h3-turbo]=4 [h3-flex]=4
   [h3-omni]=22 [h3-control]=5 [video-edit]=5 [scail2]=27 [kandinsky6]=18 [yue2]=5
   [ace-step]=20 [stable-audio3]=18 [tts]=14 [stems]=1
 )
@@ -71,6 +72,7 @@ declare -A G_DESC=(
   [qwen-control]="Qwen structure control (pose/edges/depth) and QMA camera angles"
   [moss]="MOSS-Image: posters and legible in-image text"
   [flux3]="FLUX 3 Klein: fast photorealism and editing (GATED: accept the licence on Hugging Face)"
+  [image-sr]="Kandinsky ImageSR 2.0: image upscaling x2/x4 and same-size cleanup"
   [h3]="MiniMax H3 video with audio (Base + Fused Turbo profiles)"
   [h3-image]="MiniMax-H3-Image: 4–16 MP images and edits that follow long instructions"
   [h3-turbo]="H3 Turbo profile (LightX2V 8-step LoRAs)"
@@ -92,6 +94,7 @@ declare -A G_LICENSE=(
   [qwen-control]="Qwen Research License; Apache-2.0; MIT"
   [moss]="Apache-2.0"
   [flux3]="FLUX Kommunity License (gated)"
+  [image-sr]="MIT; FLUX.1-schnell VAE Apache-2.0"
   [h3]="MiniMax H3 Community License; Fused Turbo merge: research use"
   [h3-image]="MiniMax-H3-Image Community License: serving other people needs MiniMax's written authorization; not in the EU, UK, KR or US"
   [h3-turbo]="MiniMax H3 Community License"
@@ -108,7 +111,7 @@ declare -A G_LICENSE=(
   [stems]="MIT"
 )
 PRESET_MINIMAL="qwen"
-PRESET_RECOMMENDED="qwen qwen-control moss flux3 h3 h3-image h3-turbo h3-flex ace-step stable-audio3 tts stems"
+PRESET_RECOMMENDED="qwen qwen-control moss flux3 image-sr h3 h3-image h3-turbo h3-flex ace-step stable-audio3 tts stems"
 PRESET_ALL="${GROUP_ORDER[*]}"
 
 # ---------------------------------------------------------------------------------------------

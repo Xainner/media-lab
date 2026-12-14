@@ -60,6 +60,12 @@ export const ORBITS: Record<string, string> = { 'Frente derecha': 'front-right q
 export const HEIGHTS: Record<string, string> = { 'Altura de ojos': 'eye-level shot', 'Contrapicado': 'low-angle shot', 'Elevada': 'elevated shot', 'Picado': 'high-angle shot' }
 export const DISTANCES: Record<string, string> = { 'Plano medio': 'medium shot', 'Primer plano': 'close-up', 'Plano general': 'wide shot' }
 
+/** Kandinsky ImageSR 2.0: scale (Mejorar = same size, cleaned up) and creativity (official default 4), label → runtime value. */
+export const IMAGE_SCALES: Record<string, 1 | 2 | 4> = { '×2': 2, '×4': 4, Mejorar: 1 }
+export const IMAGE_DETAIL: Record<string, number> = { Normal: 4, Suave: 2, Creativo: 6 }
+/** Its results stay within the library's 32 Mi pixel limit. */
+export const IMAGE_UPSCALE_MAX_PIXELS = 32 * 1024 * 1024
+
 /** Stable Audio 3 kinds and the lengths offered for each (exact seconds). */
 export const SOUND_KINDS: Record<string, 'music' | 'instrument' | 'sfx' | 'one_shot'> = { Música: 'music', Instrumento: 'instrument', Efecto: 'sfx', Golpe: 'one_shot' }
 export const SOUND_LENGTHS: Record<string, string[]> = { music: ['0:30', '1:00', '2:00', '3:00', '6:00'], instrument: ['0:08', '0:15', '0:30', '1:00'],
@@ -83,7 +89,7 @@ export const titlePhrases = (text: string) => text.split(/\r?\n/).map(p => p.tri
 type Choice = { id: string; label: string; options: string[] }
 export const settings: Record<Modality, Choice[]> = {
   image: [
-    { id: 'mode', get label() { return t('composer.setting.mode') }, options: ['Crear', 'Estructura', 'Ángulo', 'Quitar fondo'] },
+    { id: 'mode', get label() { return t('composer.setting.mode') }, options: ['Crear', 'Estructura', 'Ángulo', 'Quitar fondo', 'Escalar'] },
     { id: 'guide', get label() { return t('composer.setting.guide') }, options: Object.keys(GUIDES) },
     { id: 'orbit', get label() { return t('composer.setting.orbit') }, options: Object.keys(ORBITS) },
     { id: 'height', get label() { return t('composer.setting.height') }, options: Object.keys(HEIGHTS) },
@@ -91,6 +97,8 @@ export const settings: Record<Modality, Choice[]> = {
     { id: 'aspect', get label() { return t('composer.setting.aspect') }, options: ['1:1', '4:5', '3:4', '2:3', '9:16', '5:4', '4:3', '3:2', '16:9'] },
     { id: 'quality', get label() { return t('composer.setting.quality') }, options: ['Calidad', 'Borrador'] },
     { id: 'size', get label() { return t('composer.setting.size') }, options: ['1 MP', '2K', '16 MP'] },
+    { id: 'scale', get label() { return t('composer.setting.scale') }, options: Object.keys(IMAGE_SCALES) },
+    { id: 'detail', get label() { return t('composer.setting.detail') }, options: Object.keys(IMAGE_DETAIL) },
   ],
   video: [
     { id: 'mode', get label() { return t('composer.setting.mode') }, options: ['Texto', 'Imagen inicial', 'Referencias', 'Seguir vídeo', 'Cambiar personaje', 'Cambiar cabeza', 'Quitar persona', 'Escalar', 'Títulos'] },
@@ -162,6 +170,7 @@ const LABELS: Record<string, MessageKey | [MessageKey, Vars]> = {
   Francés: 'composer.language.french', Alemán: 'composer.language.german', Italiano: 'composer.language.italian', Japonés: 'composer.language.japanese',
   Coreano: 'composer.language.korean', Chino: 'composer.language.chinese', Ruso: 'composer.language.russian',
   'Texto nítido': 'composer.tag.sharpText', Edición: 'composer.tag.editing', Ángulos: 'composer.tag.angles', Tipografía: 'composer.tag.typography',
+  Mejorar: 'composer.option.enhance', Normal: 'composer.option.detailNormal', Suave: 'composer.option.detailSoft', Creativo: 'composer.option.detailCreative',
   Foto: 'composer.tag.photo', Voz: 'composer.tag.voice', '10 idiomas': 'composer.tag.tenLanguages', '6 pasos': 'composer.tag.sixSteps',
 }
 export const label = (id: string) => { const l = LABELS[id]; return !l ? id : typeof l === 'string' ? t(l) : t(l[0], l[1]) }

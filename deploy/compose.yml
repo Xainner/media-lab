@@ -19,7 +19,7 @@ services:
       dockerfile: deploy/Dockerfile.comfyui
       args:
         COMFYUI_REF: 989d93d0d968e704c589ce0146bb18c77f6b50cc
-    image: media-lab-comfyui:0.13.0
+    image: media-lab-comfyui:0.14.0
     container_name: media-lab-comfyui
     restart: "no"
     ports:
@@ -54,7 +54,7 @@ services:
 
   comfyui-gpu1:
     logging: *logging
-    image: media-lab-comfyui:0.13.0
+    image: media-lab-comfyui:0.14.0
     container_name: media-lab-comfyui-gpu1
     restart: "no"
     ports:

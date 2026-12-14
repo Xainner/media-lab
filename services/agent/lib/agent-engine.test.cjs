@@ -289,6 +289,22 @@ test('video_upscale sends the known video alias with x2 fast defaults', async t 
   assert.deepEqual(post.body.video, video); assert.equal(post.body.scale, 2); assert.equal(post.body.quality, 'fast'); assert.ok(post.key);
 });
 
+test('image_upscale sends the known image alias with x2 and creativity 4 only when ImageSR is ready', async t => {
+  for (const ready of [true, false]) {
+    let n = 0;
+    const image = { uri: 'artifact://s/images/photo.png', sha256: 'd'.repeat(64) };
+    const f = fixture(t, { chat: async () => n++ ? { content: 'done' } : { tool_calls: [call('u', 'image_upscale', { image: 'artifact1' })] } });
+    const base = f.options.runtime;
+    f.engine.runtime = async (...args) => args[1] === '/v1/capabilities' ? { image_upscale: { ready } } : base(...args);
+    assert.ok(f.engine.tools.some(tool => tool.function.name === 'image_upscale'));
+    const run = await f.engine.start({ prompt: 'Escala esta imagen', session: 's', references: [image] });
+    await settled(f.engine, run.id);
+    const post = f.requests.find(r => r.route === '/v1/jobs/upscale-image');
+    if (!ready) { assert.equal(post, undefined); continue; }
+    assert.deepEqual(post.body.image, image); assert.equal(post.body.scale, 2); assert.equal(post.body.creativity, 4); assert.ok(post.key);
+  }
+});
+
 test('video_title sends the exact phrases to the title route only when H3 Fused is ready', async t => {
   for (const ready of [true, false]) {
     let n = 0;

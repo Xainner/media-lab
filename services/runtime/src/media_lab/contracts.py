@@ -415,6 +415,25 @@ class UpscaleRequest(ModelRequest):
     session_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,80}$", description=SESSION_HELP)
 
 
+# Kandinsky ImageSR 2.0 results stay within the web library's 32 Mi pixel limit (TenantArtifacts).
+IMAGE_UPSCALE_SCALES = (1, 2, 4)
+IMAGE_UPSCALE_MAX_OUTPUT_PIXELS = 32 * 1024 * 1024
+
+
+def check_image_upscale(width: int, height: int, scale: int) -> None:
+    if width * height * scale * scale > IMAGE_UPSCALE_MAX_OUTPUT_PIXELS:
+        most = IMAGE_UPSCALE_MAX_OUTPUT_PIXELS / (scale * scale) / 1_000_000
+        raise ValueError(f"x{scale} admite imágenes de hasta {most:.1f} MP (el resultado tiene un máximo de 32 Mi píxeles); "
+                         "prueba una escala menor")
+
+
+class ImageUpscaleRequest(ModelRequest):
+    image: ArtifactRef = Field(description="Owned image (generated, edited or uploaded). Transparency is kept.")
+    scale: Literal[1, 2, 4] = Field(default=2, description="2 or 4 = that many times wider and taller; 1 = same size with cleaner, sharper detail. The result is at most 32 Mi pixels: x4 for sources up to about 2.1 MP, x2 up to about 8.4 MP.")
+    creativity: int = Field(default=4, ge=0, le=8, description="How much new detail Kandinsky ImageSR 2.0 adds: 0 stays closest to the source, 8 invents the most texture; 4 is the official default. On small or blurry sources it can invent detail that was not there (letters on a blurred logo): use 0–2 for text, logos and exact faces.")
+    session_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,80}$", description=SESSION_HELP)
+
+
 class SwapRequest(ModelRequest):
     mode: Literal["character", "head", "scail"] = Field(default="character", description="character = replace the whole person (face, hair and outfit) with H3 Character Swap; head = replace only the head and keep the body and clothes (experimental Head Swap); scail = replace the whole person with SCAIL-2 (Wan 2.1 14B), which keeps the body motion tightly and re-lights the character into the scene.")
     video: ArtifactRef = Field(description="Owned source clip of 2–15 s (best ≤5 s, one continuous shot). Its motion, scene, camera and soundtrack are kept.")

@@ -12,7 +12,7 @@ SHA="851b2dc9670ed864b7f1e951ac9da047d83b1c04ded9bfcc1a9e5bba0ee33f80"
 TARGET="$ROOT/diffusion_models/$NAME"
 
 mkdir -p "$(dirname "$TARGET")"
-if printf '%s  %s\n' "$SHA" "$TARGET" | sha256sum --check --status 2>/dev/null; then
+if printf '%s  %s\n' "$SHA" "$TARGET" | sha256sum --check --status &>/dev/null; then
   echo "[OK] $NAME already verified"; exit 0
 fi
 curl --fail --location --retry 8 --retry-all-errors --continue-at - \

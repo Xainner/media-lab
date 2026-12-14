@@ -39,6 +39,11 @@ license forbids hosted or API integrations.
 Qwen3-TTS runs through the qwen-tts package (Apache-2.0) and Kandinsky 6 through the official
 Kandinsky Lab ComfyUI extension (MIT), both pinned in `deploy/Dockerfile.comfyui`.
 
+Image upscaling uses Kandinsky ImageSR 2.0 (MIT, https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0;
+its VAE comes from FLUX.1-schnell, Apache-2.0) through the official Kandinsky Lab ComfyUI pack and the
+kandinsky-image-sr package (MIT, https://github.com/kandinskylab/kandinsky-image-sr) on Hugging Face
+Diffusers (Apache-2.0), all pinned in `deploy/Dockerfile.comfyui`.
+
 The web UI includes vendored Animate UI components (`apps/web/src/components/animate-ui`) under
 their own license, MIT + Commons Clause, which forbids selling them; they are not covered by the
 AGPL grant. It also uses shadcn/ui (MIT), and the web fonts are distributed locally under their

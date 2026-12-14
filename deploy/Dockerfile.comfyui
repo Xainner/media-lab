@@ -56,6 +56,21 @@ RUN pip freeze > /tmp/base-constraints.txt \
     && python -c "import librosa, soundfile, loguru, omegaconf, transformers; assert transformers.__version__.startswith('5.')" \
     && PYTHONPATH=/opt/qwen-tts python -c "import transformers, qwen_tts; assert transformers.__version__ == '4.57.3'"
 
+# Kandinsky ImageSR 2.0 (Kandinsky Lab, MIT): the official ComfyUI pack, pinned. It runs a Diffusers pipeline:
+# diffusers and accelerate are installed against the current environment, and the kandinsky-image-sr package
+# without its own pins (it asks huggingface-hub<2; the image ships 2.x, which diffusers accepts). The weights
+# are a local bundle under models/ (deploy/scripts/download-kandinsky-imagesr-models.sh); nothing downloads
+# at run time.
+ARG KANDINSKY_IMAGESR_REF=908daa1a26cf942b1ecb06a0b02cab5776e39bb6
+RUN pip freeze > /tmp/base-constraints.txt \
+    && git clone https://github.com/kandinskylab/kandinsky-image-sr.git /tmp/kandinsky-image-sr \
+    && git -C /tmp/kandinsky-image-sr checkout --detach "$KANDINSKY_IMAGESR_REF" \
+    && cp -r /tmp/kandinsky-image-sr/comfyui ComfyUI/custom_nodes/kandinsky_imagesr \
+    && pip install --no-cache-dir -c /tmp/base-constraints.txt 'diffusers==0.43.0' 'accelerate==1.16.0' \
+    && pip install --no-cache-dir --no-deps /tmp/kandinsky-image-sr \
+    && rm -rf /tmp/kandinsky-image-sr \
+    && python -c "import diffusers, accelerate, kandinsky_image_sr, transformers, torch; assert transformers.__version__.startswith('5.'); assert torch.__version__.startswith('2.12.1')"
+
 # In-house Media Lab nodes: only torch/torchaudio from the base image (plus qwen-tts above). Weights
 # live in models/stems and models/tts. media_lab_cleanup only adds the route that deletes a job's
 # working files.

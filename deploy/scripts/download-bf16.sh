@@ -7,7 +7,7 @@ relative="diffusion_models/qwen_image_2.1_bf16.safetensors"
 target="$HOME/models/media-lab/$relative"
 expected="89f4158d066cc33906a199fca85634f766892dd78f49b6698dabf187ac86c4bc"
 mkdir -p "$(dirname "$target")"
-if ! printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status 2>/dev/null; then
+if ! printf '%s  %s\n' "$expected" "$target" | sha256sum --check --status &>/dev/null; then
   curl --fail --location --retry 8 --retry-all-errors --continue-at - \
     --output "$target" "https://huggingface.co/$repo/resolve/$revision/$relative"
 fi

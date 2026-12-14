@@ -12,14 +12,16 @@ from PIL import Image
 from .artifacts import ArtifactStore
 from .comfy import ComfyClient, ComfyError
 from .config import Settings
-from .contracts import EditRequest, GenerateRequest, compile_prompt, generation_size, steps_for
+from .contracts import (EditRequest, GenerateRequest, ImageUpscaleRequest, check_image_upscale, compile_prompt,
+                        generation_size, steps_for)
 from .gpu_guard import GpuBlocked
 from .gpu_workers import GpuWorkers
 from .store import Store
 from .workflows import (REMOVE_BACKGROUND_PROMPT, REMOVE_BACKGROUND_STEPS, CAMERA_STEPS, CONTROL_STRENGTH, ENCODER, FLUX3_STEPS, FLUX3_UNETS,
                         MOSS_STEPS, MOSS_UNET, apply_camera, apply_control, camera_prompt, chain_loras, diffusion_model,
                         edit_workflow, flux3_edit_workflow, flux3_workflow, moss_workflow, t2i_workflow,
-                        H3_IMAGE_PROMPTS, H3_IMAGE_STEPS, H3_IMAGE_UNET, h3_image_edit_workflow, h3_image_workflow)
+                        H3_IMAGE_PROMPTS, H3_IMAGE_STEPS, H3_IMAGE_UNET, h3_image_edit_workflow, h3_image_workflow,
+                        IMAGESR_BUNDLE, imagesr_workflow)
 from .loras import resolve_loras
 
 
@@ -30,6 +32,15 @@ def clean_cutout(raw: bytes) -> bytes:
     """Snap the near-zero alpha Qwen leaves over a removed background to fully clear (and near-opaque to opaque)."""
     image = Image.open(BytesIO(raw)).convert("RGBA")
     image.putalpha(image.getchannel("A").point(lambda a: 0 if a < 8 else 255 if a > 247 else a))
+    out = BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def restore_alpha(raw: bytes, source: Image.Image) -> bytes:
+    """ImageSR returns RGB: put the source's alpha back, resized with Lanczos to the upscaled size."""
+    image = Image.open(BytesIO(raw)).convert("RGB")
+    image.putalpha(source.getchannel("A").resize(image.size, Image.Resampling.LANCZOS))
     out = BytesIO()
     image.save(out, "PNG")
     return out.getvalue()
@@ -75,6 +86,10 @@ class JobManager:
         session = body.session_id or f"sess_{uuid.uuid4().hex[:12]}"
         return self._submit("edit", session, body.model_dump(), key, scope)
 
+    def submit_upscale_image(self, body: ImageUpscaleRequest, key: str | None = None, scope: str | None = None) -> dict:
+        session = body.session_id or f"sess_{uuid.uuid4().hex[:12]}"
+        return self._submit("upscale_image", session, body.model_dump(), key, scope)
+
     def _submit(self, operation: str, session: str, request: dict, key: str | None = None, scope: str | None = None) -> dict:
         job_id = f"job_{uuid.uuid4().hex[:12]}"
         job_id, created = self.store.create_job_once(job_id, session, operation, request, self.settings.max_pending, key, scope)
@@ -106,6 +121,8 @@ class JobManager:
             self.store.update_job(job_id, activity_json=[f"gpu:{gpu}", "gpu_guard", "preparing_workflow"])
             if job["operation"] == "generate":
                 result = self._generate(job_id, job, gpu)
+            elif job["operation"] == "upscale_image":
+                result = self._upscale_image(job_id, job, gpu)
             else:
                 result = self._edit(job_id, job, gpu)
             if self.store.cancel_requested(job_id):
@@ -243,6 +260,38 @@ class JobManager:
                 "steps": steps, "model_precision": body.model_precision,
                 "model_variant": body.model_variant, "gpu": gpu,
                 "generation_ms": round((time.monotonic() - started) * 1000)}}
+
+    def _upscale_image(self, job_id: str, job: dict, gpu: int) -> dict:
+        body = ImageUpscaleRequest.model_validate(job["request"])
+        path = self.artifacts.resolve(body.image.uri, body.image.sha256)
+        with Image.open(path) as opened:
+            source = opened.copy()
+        check_image_upscale(source.width, source.height, body.scale)
+        alpha = "A" in source.getbands() and source.getchannel("A").getextrema()[0] < 255
+        client = self.clients[gpu]
+        started = time.monotonic()
+        # The pack loads the whole model onto the GPU: nothing else from an earlier job stays resident.
+        client.free()
+        try:
+            name = client.upload_image(path, f"{job_id}_1")
+            raw, backend = client.run(imagesr_workflow(name, body.scale, body.creativity),
+                                      lambda p: self._progress(job_id, p, gpu), lambda: self.store.cancel_requested(job_id))
+        finally:
+            client.free()
+        if alpha:
+            raw = restore_alpha(raw, source)
+        workflow = "kandinsky_imagesr_v1"
+        origin = self.artifacts.provenance(body.image.uri, body.image.sha256)
+        media = self.artifacts.import_image(job["session_id"], raw, {
+            "operation": "upscale_image", "workflow": workflow, "model": "Kandinsky ImageSR 2.0", "gpu": gpu,
+            "bundle": IMAGESR_BUNDLE, "scale": body.scale, "creativity": body.creativity,
+            "source": body.image.model_dump(), "source_width": source.width, "source_height": source.height,
+            "alpha": "source alpha resized with Lanczos" if alpha else "none",
+            "prompt": origin.get("prompt") or origin.get("input_prompt") or f"Imagen escalada x{body.scale}",
+            "generation_ms": round((time.monotonic() - started) * 1000), "backend": backend,
+        })
+        return {"media": [media], "data": {"workflow": workflow, "scale": body.scale, "creativity": body.creativity,
+                "gpu": gpu, "generation_ms": round((time.monotonic() - started) * 1000)}}
 
     def _flux3_edit(self, job_id: str, job: dict, gpu: int, body: EditRequest) -> dict:
         seed = body.seed if body.seed is not None else secrets.randbits(53)
