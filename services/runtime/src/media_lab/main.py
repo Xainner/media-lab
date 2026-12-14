@@ -245,6 +245,7 @@ def input_limits() -> dict:
                   "seconds": list(VIDEO_UPLOAD_SECONDS), "max_bytes": MEDIA_UPLOAD_MAX_BYTES},
         "references": {
             "edit_image": {"references": {"images": [1, 10]}},
+            "upscale_image": {"image": {"images": [1, 1]}},
             "generate_video": {"first_frame": {"images": [0, 1]}, "last_frame": {"images": [0, 1]},
                                "references": {"images": [0, 9], "mode": "r2v"},
                                "reference_videos": {"videos": [0, 3], "seconds": [2, 15], "mode": "r2v"},
