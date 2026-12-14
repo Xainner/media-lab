@@ -115,6 +115,7 @@ def test_job_refuses_an_oversized_result_and_still_frees_nothing(tmp_path):
 
 
 def test_capabilities_route_and_resume(monkeypatch, tmp_path):
+    assert main.capabilities()["inputs"]["references"]["upscale_image"] == {"image": {"images": [1, 1]}}
     caps = main.capabilities()["image_upscale"]
     assert caps["scales"] == [1, 2, 4] and caps["creativity"] == {"min": 0, "max": 8, "default": 4}
     assert caps["max_output_pixels"] == IMAGE_UPSCALE_MAX_OUTPUT_PIXELS and caps["keeps_alpha"] is True
