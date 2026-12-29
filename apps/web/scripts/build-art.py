@@ -27,7 +27,7 @@ PLATES = {f'plates/{n}': (JOBS / job / f'out/plate-{n}.png', (1920, 1080), 80) f
           {'P1': ['entrance', 'home', 'image'], 'P2': ['edit', 'video', 'music', 'director']}.items() for n in names}
 
 
-def save(name, source, box, quality, small=None, crop=True):
+def save(name, source, box, quality, crop=True):
     if not source.exists():
         print('missing', source)
         return
@@ -42,18 +42,12 @@ def save(name, source, box, quality, small=None, crop=True):
     target.parent.mkdir(parents=True, exist_ok=True)
     copy = image.copy(); copy.thumbnail(box, Image.LANCZOS)
     copy.save(target, 'WEBP', quality=quality, method=6)
-    sizes = [f'{target.stat().st_size // 1024} KB']
-    if small:
-        low = image.copy(); low.thumbnail(small, Image.LANCZOS)
-        low_target = OUT / f'{name}-sm.webp'
-        low.save(low_target, 'WEBP', quality=quality - 4, method=6)
-        sizes.append(f'sm {low_target.stat().st_size // 1024} KB')
-    print(f'{name}: {copy.size[0]}x{copy.size[1]} ' + ', '.join(sizes))
+    print(f'{name}: {copy.size[0]}x{copy.size[1]} {target.stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':
     only = set(sys.argv[1:])
-    for group, small in ((BUSTS, None), (CHIBIS, None), (PLATES, (960, 540))):
+    for group in (BUSTS, CHIBIS, PLATES):
         for name, (source, box, quality) in group.items():
             if not only or any(name.startswith(o) for o in only):
-                save(name, source, box, quality, small, crop=not (name.startswith('rinari/') and name != 'rinari/hero-cut'))
+                save(name, source, box, quality, crop=not (name.startswith('rinari/') and name != 'rinari/hero-cut'))

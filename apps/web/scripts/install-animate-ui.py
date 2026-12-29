@@ -31,7 +31,6 @@ def install(name):
         print(destination.relative_to(root), flush=True)
 
 
-for component in ('sidebar', 'dialog', 'tabs', 'sheet', 'dropdown-menu', 'accordion', 'progress'):
+for component in ('dialog', 'tabs', 'sheet', 'accordion', 'progress'):
     install('@animate-ui/components-radix-' + component)
 install('@animate-ui/components-buttons-button')
-install('@animate-ui/components-animate-tooltip')

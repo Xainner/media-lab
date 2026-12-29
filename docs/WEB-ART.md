@@ -18,7 +18,7 @@ El logo es el emblema «Apertura»: unos auriculares con orejas de gato que form
 
 - `rinari/`: bustos de 720 × 1080 alineados para el *crossfade* de expresiones: smug (+blink/talk), focused, laugh, pout (+talk), proud, surprised (+blink), shy, wink y `hero-cut`.
 - `chibi/`: poses para estados vacíos, cargas y cabeceras: confetti, peek, point, stamp, tug, typing, download, ledge, read, sleep, wave, dance, glowsticks, sing, dj, party, wand, orbs, paint, clapper, cut, frames, tangled, offline.
-- `plates/`: escenarios 16:9 sin personaje principal (entrance, home, image, edit, video, music, director), cada uno con una versión `-sm` de 960 px.
+- `plates/`: escenarios 16:9 sin personaje principal (entrance, home, image, edit, video, music, director).
 
 Peso total: unos 4,5 MB en WebP. `web.py` sirve `/art/v2/*`, `/brand/*` y `/assets/*` con caché inmutable de un año.
 
@@ -28,7 +28,7 @@ Peso total: unos 4,5 MB en WebP. `web.py` sirve `/art/v2/*`, `/brand/*` y `/asse
 2. Revisión manual de cada imagen: identidad, lados (clips en el lado izquierdo de ELLA, estampados solo en su manga izquierda, liga en su muslo derecho), manos, sin texto y alfa real. Las imágenes rechazadas no entran al banco.
 3. Optimización con `apps/web/scripts/build-art.py`:
    - Recorte del alfa (valores por debajo de 40 pasan a 0), salvo en los bustos, que no se recortan para que las expresiones queden alineadas.
-   - Conversión a WebP y versiones `-sm` de los *plates*.
+   - Conversión a WebP.
 
    ```bash
    services/runtime/.venv/Scripts/python.exe apps/web/scripts/build-art.py [prefijos]
